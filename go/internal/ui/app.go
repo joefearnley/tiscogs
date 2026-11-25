@@ -118,7 +118,12 @@ func (a *App) renderSearchView() string {
 
 func (a *App) renderResultsView() string {
 	title := titleStyle.Render("Search Results")
-	
+
+	if a.err != nil {
+		return title + "\n\nSearch failed: " + a.err.Error() + "\n\n" +
+			subtleStyle.Render("Press 'b' to go back or 'q' to quit.")
+	}
+
 	if len(a.results) == 0 {
 		return title + "\n\nNo results found. Press 'b' to go back or 'q' to quit."
 	}

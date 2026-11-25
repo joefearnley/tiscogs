@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 const BaseURL = "https://api.discogs.com"
@@ -26,9 +27,41 @@ type SearchResult struct {
 	Thumb    string `json:"thumb"`
 }
 
+func (r *SearchResult) UnmarshalJSON(data []byte) error {
+	type searchResult SearchResult
+	decoded := struct {
+		*searchResult
+		Year json.RawMessage `json:"year"`
+	}{
+		searchResult: (*searchResult)(r),
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+
+	if len(decoded.Year) == 0 || string(decoded.Year) == "null" {
+		r.Year = 0
+		return nil
+	}
+	if err := json.Unmarshal(decoded.Year, &r.Year); err == nil {
+		return nil
+	}
+
+	var year string
+	if err := json.Unmarshal(decoded.Year, &year); err != nil {
+		return fmt.Errorf("decode search result year: %w", err)
+	}
+	parsedYear, err := strconv.Atoi(year)
+	if err != nil {
+		r.Year = 0
+		return nil
+	}
+	r.Year = parsedYear
+	return nil
+}
+
 type SearchResponse struct {
 	Results []SearchResult `json:"results"`
-	Pages   int            `json:"pagination,omitempty"`
 }
 
 type Release struct {
@@ -69,18 +102,12 @@ func NewClient(token string) *Client {
 func (c *Client) Search(query string, searchType string) ([]SearchResult, error) {
 	searchURL := fmt.Sprintf("%s/database/search", c.baseURL)
 
-	fmt.Println("Performing search with query:", query)
-	fmt.Println("Search type:", searchType)
-	fmt.Println("Using token:", searchURL)
-
 	params := url.Values{}
 	params.Add("q", query)
 	if searchType != "" {
 		params.Add("type", searchType)
 	}
 	params.Add("token", c.token)
-
-	println("Constructed search URL:", searchURL+"?"+params.Encode())
 
 	req, err := http.NewRequest("GET", searchURL+"?"+params.Encode(), nil)
 	if err != nil {
