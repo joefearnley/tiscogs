@@ -36,6 +36,31 @@ func TestSearchDecodesDiscogsPagination(t *testing.T) {
 	}
 }
 
+func TestSearchUsesTrackParameterForTrackSearch(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		if got := query.Get("track"); got != "Blue Monday" {
+			t.Errorf("track = %q, want %q", got, "Blue Monday")
+		}
+		if got := query.Get("type"); got != "release" {
+			t.Errorf("type = %q, want %q", got, "release")
+		}
+		if got := query.Get("q"); got != "" {
+			t.Errorf("q = %q, want empty for track-specific search", got)
+		}
+		fmt.Fprintln(w, `{"results":[]}`)
+	}))
+	defer server.Close()
+
+	client := NewClient("test-token")
+	client.baseURL = server.URL
+	client.httpClient = server.Client()
+
+	if _, err := client.Search("Blue Monday", "track"); err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+}
+
 func TestSearchResultUnmarshalYearFormats(t *testing.T) {
 	tests := []struct {
 		name string
@@ -58,5 +83,43 @@ func TestSearchResultUnmarshalYearFormats(t *testing.T) {
 				t.Errorf("year = %d, want %d", result.Year, tt.want)
 			}
 		})
+	}
+}
+
+func TestGetReleaseDecodesAlbumDetails(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/releases/123" {
+			t.Errorf("request path = %q, want %q", r.URL.Path, "/releases/123")
+		}
+		fmt.Fprintln(w, `{
+			"id":123,
+			"title":"Test Album",
+			"artists":[{"name":"Test Artist"}],
+			"year":1994,
+			"genres":["Electronic"],
+			"styles":["Ambient"],
+			"country":"US",
+			"released":"1994-05-01",
+			"labels":[{"name":"Test Records","catno":"TEST 1"}],
+			"formats":[{"name":"Vinyl","descriptions":["LP","Album"]}],
+			"tracklist":[{"position":"A1","title":"Opening Track","duration":"3:45"}],
+			"notes":"Test notes"
+		}`)
+	}))
+	defer server.Close()
+
+	client := NewClient("test-token")
+	client.baseURL = server.URL
+	client.httpClient = server.Client()
+
+	release, err := client.GetRelease(123)
+	if err != nil {
+		t.Fatalf("GetRelease returned error: %v", err)
+	}
+	if release.Title != "Test Album" || len(release.Artists) != 1 || release.Artists[0].Name != "Test Artist" {
+		t.Errorf("GetRelease returned unexpected album details: %+v", release)
+	}
+	if len(release.Tracklist) != 1 || release.Tracklist[0].Title != "Opening Track" {
+		t.Errorf("GetRelease returned unexpected tracklist: %+v", release.Tracklist)
 	}
 }

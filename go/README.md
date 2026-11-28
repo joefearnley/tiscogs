@@ -4,8 +4,8 @@ A beautiful Terminal User Interface (TUI) application written in Go for explorin
 
 ## Features
 
-- 🎵 Search for artists, albums, and labels
-- 📝 View detailed information about releases
+- 🎵 Search for artists, albums/releases, songs/tracks, and labels
+- 📝 View detailed information about releases, artists, and labels
 - 🎨 Beautiful terminal UI with intuitive navigation
 - ⚡ Fast API integration with Discogs
 - 🔍 Real-time search results
@@ -36,7 +36,8 @@ Run the application:
 
 ### Navigation
 
-- Type your search query (artist, album, or label name)
+- Press **Tab** to choose a search type: Album/Release, Artist, Song/Track, or Label
+- Type your search query
 - Press **Enter** to search
 - Use **↑/↓** arrow keys to navigate results
 - Press **Enter** to view details

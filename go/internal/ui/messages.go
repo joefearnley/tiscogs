@@ -13,6 +13,11 @@ type ReleaseDetailsMsg struct {
 }
 
 type ArtistDetailsMsg struct {
-	Artist map[string]interface{}
+	Artist *api.Artist
 	Err    error
+}
+
+type LabelDetailsMsg struct {
+	Label *api.LabelDetails
+	Err   error
 }

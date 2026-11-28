@@ -69,18 +69,52 @@ type Release struct {
 	Title       string   `json:"title"`
 	Artists     []Artist `json:"artists"`
 	Year        int      `json:"year"`
-	GenresList  []string `json:"genres"`
+	Genres      []string `json:"genres"`
+	Styles      []string `json:"styles"`
+	Country     string   `json:"country"`
+	Released    string   `json:"released"`
+	Labels      []Label  `json:"labels"`
+	Formats     []Format `json:"formats"`
 	Thumb       string   `json:"thumb"`
 	ResourceURL string   `json:"resource_url"`
 	URI         string   `json:"uri"`
-	Description string   `json:"description,omitempty"`
+	Notes       string   `json:"notes,omitempty"`
 	Tracklist   []Track  `json:"tracklist,omitempty"`
 }
 
 type Artist struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	ResourceURL string `json:"resource_url"`
+	ID          int            `json:"id"`
+	Name        string         `json:"name"`
+	RealName    string         `json:"realname"`
+	ResourceURL string         `json:"resource_url"`
+	Profile     string         `json:"profile"`
+	URLs        []string       `json:"urls"`
+	Members     []ArtistMember `json:"members"`
+}
+
+type ArtistMember struct {
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+}
+
+type LabelDetails struct {
+	ID          int      `json:"id"`
+	Name        string   `json:"name"`
+	ContactInfo string   `json:"contactinfo"`
+	Profile     string   `json:"profile"`
+	URLs        []string `json:"urls"`
+	Sublabels   []Label  `json:"sublabels"`
+}
+
+type Label struct {
+	Name  string `json:"name"`
+	Catno string `json:"catno"`
+}
+
+type Format struct {
+	Name         string   `json:"name"`
+	Descriptions []string `json:"descriptions"`
 }
 
 type Track struct {
@@ -103,8 +137,13 @@ func (c *Client) Search(query string, searchType string) ([]SearchResult, error)
 	searchURL := fmt.Sprintf("%s/database/search", c.baseURL)
 
 	params := url.Values{}
-	params.Add("q", query)
-	if searchType != "" {
+	if searchType == "track" {
+		params.Add("track", query)
+		params.Add("type", "release")
+	} else {
+		params.Add("q", query)
+	}
+	if searchType != "" && searchType != "track" {
 		params.Add("type", searchType)
 	}
 	params.Add("token", c.token)
@@ -137,66 +176,54 @@ func (c *Client) Search(query string, searchType string) ([]SearchResult, error)
 
 // GetRelease fetches details of a specific release
 func (c *Client) GetRelease(releaseID int) (*Release, error) {
-	releaseURL := fmt.Sprintf("%s/releases/%d", c.baseURL, releaseID)
-
-	params := url.Values{}
-	params.Add("token", c.token)
-
-	req, err := http.NewRequest("GET", releaseURL+"?"+params.Encode(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Set("User-Agent", "TiscogsApp/1.0")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("API error: %d - %s", resp.StatusCode, string(body))
-	}
-
 	var release Release
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+	if err := c.get(fmt.Sprintf("/releases/%d", releaseID), &release); err != nil {
 		return nil, err
 	}
-
 	return &release, nil
 }
 
 // GetArtist fetches details of a specific artist
-func (c *Client) GetArtist(artistID int) (map[string]interface{}, error) {
-	artistURL := fmt.Sprintf("%s/artists/%d", c.baseURL, artistID)
+func (c *Client) GetArtist(artistID int) (*Artist, error) {
+	var artist Artist
+	if err := c.get(fmt.Sprintf("/artists/%d", artistID), &artist); err != nil {
+		return nil, err
+	}
+	return &artist, nil
+}
 
+// GetLabel fetches details of a specific label.
+func (c *Client) GetLabel(labelID int) (*LabelDetails, error) {
+	var label LabelDetails
+	if err := c.get(fmt.Sprintf("/labels/%d", labelID), &label); err != nil {
+		return nil, err
+	}
+	return &label, nil
+}
+
+func (c *Client) get(path string, target any) error {
+	requestURL := c.baseURL + path
 	params := url.Values{}
 	params.Add("token", c.token)
 
-	req, err := http.NewRequest("GET", artistURL+"?"+params.Encode(), nil)
+	req, err := http.NewRequest("GET", requestURL+"?"+params.Encode(), nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
-
 	req.Header.Set("User-Agent", "TiscogsApp/1.0")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("API error: %d - %s", resp.StatusCode, string(body))
+		return fmt.Errorf("API error: %d - %s", resp.StatusCode, string(body))
 	}
-
-	var artist map[string]interface{}
-	if err := json.NewDecoder(resp.Body).Decode(&artist); err != nil {
-		return nil, err
+	if err := json.NewDecoder(resp.Body).Decode(target); err != nil {
+		return err
 	}
-
-	return artist, nil
+	return nil
 }

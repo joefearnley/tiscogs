@@ -24,12 +24,13 @@ func (sv *SearchView) Update(msg tea.KeyMsg) (*SearchView, tea.Cmd) {
 	return sv, cmd
 }
 
-func (sv *SearchView) View() string {
+func (sv *SearchView) View(searchType string) string {
 	title := titleStyle.Render("🎵 Tiscogs - Discogs CLI Explorer")
 	subtitle := subtleStyle.Render("A terminal UI for searching the Discogs database")
-	
+
 	input := "\n\nWhat would you like to search for?\n"
-	input += "(Artists, Albums, Labels, etc.)\n\n"
+	input += "Search type: " + highlightStyle.Render(searchType) + " " +
+		subtleStyle.Render("(press Tab to change)") + "\n\n"
 	input += sv.textInput.View() + "\n"
 	input += subtleStyle.Render("Press Enter to search, Ctrl+C to quit")
 
